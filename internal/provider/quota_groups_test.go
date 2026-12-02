@@ -66,6 +66,7 @@ func TestQuotaGroupsOnTheCard(t *testing.T) {
 	keyLimitsHome(t)
 	srv, asked := quotaGroupServer(t, func() string { return quotaGroupMonth }, func() string { return quotaGroupOverseas("45") })
 	p := quotaGroupRelay(srv)
+	p.BalanceLink = &BalanceLink{Label: "Rate guide", URL: "https://docs.example/rates"}
 	if err := Save(p); err != nil {
 		t.Fatal(err)
 	}
@@ -77,6 +78,9 @@ func TestQuotaGroupsOnTheCard(t *testing.T) {
 	}
 	if q.Provider == "" || q.Error != "" {
 		t.Fatalf("card = %+v", q)
+	}
+	if q.BalanceLink == nil || *q.BalanceLink != *p.BalanceLink {
+		t.Fatalf("balance link = %+v", q.BalanceLink)
 	}
 	if q.Balance != "$87.50" {
 		t.Errorf("balance = %q: the groups are beside it, not in place of it", q.Balance)
@@ -352,5 +356,14 @@ func TestPeriodEnd(t *testing.T) {
 	// on a Monday, the week ends on the next one
 	if got := periodEnd("week", time.Date(2026, 12, 7, 9, 0, 0, 0, time.Local)); !got.Equal(time.Date(2026, 12, 14, 0, 0, 0, 0, time.Local)) {
 		t.Errorf("Monday: %v", got)
+	}
+}
+
+func TestBalanceLinkRejectsInvalidDestinations(t *testing.T) {
+	keyLimitsHome(t)
+	for _, target := range []string{"", "http://docs.example", "javascript:void(0)", "https://", "https://example.com@other.example", "https://example.com\\x"} {
+		if err := Save(Provider{ID: "relay", Name: "Relay", BalanceLink: &BalanceLink{Label: "Guide", URL: target}}); err == nil {
+			t.Errorf("accepted %q", target)
+		}
 	}
 }

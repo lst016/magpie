@@ -2078,6 +2078,9 @@ func KeyBalances(ctx context.Context) []SubscriptionQuota {
 				q.Error = err.Error()
 			} else {
 				q.Balance = amount
+				if j.p.Account == nil && Preset(j.p.Preset) == nil && (j.p.BalanceURL != "" || hasQuotaGroups(j.p)) {
+					q.BalanceLink = j.p.BalanceLink
+				}
 				q.BalanceParts = cardParts(parts)
 				q.BalanceSplit = split
 				q.Windows = append(q.Windows, ws...)

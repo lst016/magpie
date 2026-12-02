@@ -33,6 +33,13 @@ This changes display only: balance fields do not create routing windows.
 [`balance-time.test.cjs`](../../internal/gui/tests/balance-time.test.cjs)
 covers the editor's help and keeping the suffix through Check balance and Save.
 
+A custom API-key provider with a balance query or quota groups can set
+**Tray button label** and **Tray button HTTPS URL** beside its Balance field.
+For example, `"balanceLink":{"label":"Rate guide","url":"https://docs.example/rates"}`
+adds one button on its local tray card after a successful balance reading.
+Clicking opens the fixed web address in the default browser. Balance checks
+never request it or substitute the key. Clear both fields to remove it.
+
 A custom provider's **quota groups** (`Provider.QuotaGroups`, `QuotaGroup`
 in [`quota_groups.go`](../../internal/provider/quota_groups.go);
 FrankYa25198244 on X) are the allowances its vendor keeps apart under one

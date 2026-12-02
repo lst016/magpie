@@ -179,6 +179,7 @@ func CachedCards(now time.Time) []SubscriptionQuota {
 				q.Via = catalog.ViaHere(nil)
 				// a plugin's card actions are this computer's to press
 				q.Actions = nil
+				q.BalanceLink = nil
 				out = append(out, q)
 			}
 		}
@@ -365,6 +366,7 @@ func namedRemoteCards(p Provider, cards []SubscriptionQuota) []SubscriptionQuota
 		q.Checkins, q.CheckinBy, q.Checkin, q.CheckinOff = false, "", nil, false
 		// a plugin's card actions run on the other magpie's plugin
 		q.Actions = nil
+		q.BalanceLink = nil
 		if q.Windows == nil {
 			q.Windows = []QuotaWindow{}
 		}

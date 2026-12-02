@@ -295,7 +295,8 @@ type SubscriptionQuota struct {
 	// actions), each run by the plugin on the user's click
 	// (RunPluginAction); never kept for a stand-in, nor told to another
 	// magpie.
-	Actions []plugin.UsageAction `json:"actions,omitempty"`
+	Actions     []plugin.UsageAction `json:"actions,omitempty"`
+	BalanceLink *BalanceLink         `json:"balanceLink,omitempty"`
 	// From is the remote magpie a card is that one's (remote_quotas.go),
 	// by its name here; "" for this computer's own.
 	From string `json:"from,omitempty"`

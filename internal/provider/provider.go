@@ -692,6 +692,7 @@ type Provider struct {
 	// the price as listed; set by atKeyRate alone
 	zeroRate bool
 
+	BalanceLink *BalanceLink `json:"balanceLink,omitempty"`
 	// BalanceURL, when set, is where the vendor tells what is left on a
 	// key, asked with the key the way a chat request carries it; BalancePath
 	// picks the amount out of the JSON reply (see balance.go). The vendors
@@ -1459,6 +1460,20 @@ func Slug(name string) string {
 	return strings.Trim(idRe.ReplaceAllString(strings.ToLower(name), "-"), "-")
 }
 
+// BalanceLink is the optional browser button on a custom key's tray card.
+type BalanceLink struct {
+	Label string `json:"label"`
+	URL   string `json:"url"`
+}
+
+func (link *BalanceLink) valid() bool {
+	if link == nil || strings.TrimSpace(link.Label) == "" || !strings.HasPrefix(link.URL, "https://") || strings.ContainsAny(link.URL, "\\ \t\r\n") {
+		return false
+	}
+	u, err := url.Parse(link.URL)
+	return err == nil && u.Hostname() != "" && u.User == nil
+}
+
 // Save adds or replaces a provider.
 func Save(p Provider) error {
 	// a key given a Vertex AI provider is refused here, before normalize
@@ -1469,6 +1484,9 @@ func Save(p Provider) error {
 	// a base URL with no key is refused before normalize drops it
 	if p.IsVertex() && p.Vertex != nil && strings.TrimSpace(p.Vertex.BaseURL) != "" && strings.TrimSpace(p.Key) == "" {
 		return errors.New("a base URL is for an API key: Google credentials are sent only to Google's own address")
+	}
+	if link := p.BalanceLink; link != nil && (link.Label != "" || link.URL != "") && !link.valid() {
+		return errors.New("balance card link needs a label and an HTTPS URL without credentials")
 	}
 	p = normalize(p)
 	p.IconURL = "" // import-only: never stored
@@ -2223,6 +2241,9 @@ func normalize(p Provider) Provider {
 	p.EndpointPriceRates = normalEndpointPriceRates(p)
 	p.AgentAccounts = normalAgentAccounts(p.AgentAccounts)
 	p.KeyBalanceAuth = normalKeyBalanceAuth(p.KeyBalanceAuth, p)
+	if !p.BalanceLink.valid() {
+		p.BalanceLink = nil
+	}
 	p.QuotaGroups = normalQuotaGroups(p.QuotaGroups)
 	if TopUpRateOK(p.TopUpRate) != "" {
 		p.TopUpRate = 0

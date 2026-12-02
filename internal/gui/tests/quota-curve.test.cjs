@@ -56,6 +56,47 @@ const cycleWords = {
   de: { choose: "Aufgezeichneten Zyklus wählen", past: "Vergangener Zyklus", missing: "Keine Messwerte in diesem Zyklus", duration: "Erfasste Dauer:", reading: "Letzte Messung:", ended: "Zyklusende:" },
 };
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
+  test(engine + ": custom balance cards keep their monthly ring and curve beside their own link", async (t) => {
+    const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
+    t.after(() => browser.close());
+    const page = await browser.newPage({ viewport: { width: 440, height: 700 } });
+    const now = Date.now(), reset = iso(now + 24 * H);
+    const quotas = [
+      { provider: "rates", name: "Rates relay", balanceLink: { label: "Rate guide", url: "https://docs.example/rates" } },
+      { provider: "account", name: "Account relay", balanceLink: { label: "Account dashboard", url: "https://account.example/dashboard" } },
+      { provider: "legacy", name: "Legacy relay" },
+    ].map((q) => ({ ...q, kind: "balance", balance: "$87.50", windows: [
+      { name: "Month", used: 12.5, amount: 12.5, limit: 100, unit: "USD", resetsAt: reset, span: 30 * 86400, group: true },
+    ] }));
+    const points = [2, 1, 0].map((h) => ({ at: iso(now - h * H), left: 87.5 + h, start: iso(now - 29 * 24 * H), resetsAt: reset }));
+    const history = quotas.map((q) => ({ provider: q.provider, user: "", lines: [{ name: "Month", points }] }));
+    const opened = [], handler = serve("en", "light", true, { quotas, history });
+    await page.route("**/*", (route) => {
+      if (new URL(route.request().url()).pathname !== "/api/open") return handler(route);
+      opened.push(route.request().postDataJSON().url);
+      return route.fulfill({ json: {} });
+    });
+    await page.goto("http://magpie.test/?mode=panel");
+    await page.locator('#ptabs [data-ptab="usage"]').click();
+    for (const q of quotas) {
+      const group = page.locator('.pq-group[data-provider="' + q.provider + '"]');
+      await group.locator(".pq-spark").waitFor();
+      assert.equal(await group.locator(".pq-gn").textContent(), q.name);
+      assert.match(await group.locator(".pq-ring").textContent(), /Month/);
+      assert.match(await group.locator(".pq-own").textContent(), /100/);
+      assert.match(await group.locator(".quota-balance").textContent(), /87.50/);
+      assert.ok(await group.locator(".pq-say").textContent());
+      if (q.balanceLink) await group.getByRole("button", { name: q.balanceLink.label, exact: true }).waitFor();
+      else assert.equal(await group.locator(".pq-card button.pq-use").count(), 0);
+    }
+    assert.deepEqual(opened, []);
+    for (const q of quotas.filter((q) => q.balanceLink)) {
+      const sent = page.waitForResponse((res) => new URL(res.url()).pathname === "/api/open");
+      await page.getByRole("button", { name: q.balanceLink.label, exact: true }).click();
+      await sent;
+    }
+    assert.deepEqual(opened, quotas.filter((q) => q.balanceLink).map((q) => q.balanceLink.url));
+  });
   for (const [lang, w] of Object.entries(cycleWords)) {
     test(`${engine} ${lang}: recorded quota cycles include manual and unscheduled resets`, async (t) => {
       const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));

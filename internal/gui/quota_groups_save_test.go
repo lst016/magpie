@@ -36,17 +36,23 @@ func TestProviderSaveQuotaGroups(t *testing.T) {
 		}
 		return p.QuotaGroups
 	}
-	post(`{"id":"relay","name":"Relay","key":"sk-r","chat":"http://127.0.0.1:1/v1","icon":"generic","new":true,"balanceURL":"http://127.0.0.1:1/balance","balancePath":"left",` +
+	post(`{"id":"relay","name":"Relay","key":"sk-r","chat":"http://127.0.0.1:1/v1","icon":"generic","new":true,"balanceLink":{"label":"Rate guide","url":"https://docs.example/rates"},"balanceURL":"http://127.0.0.1:1/balance","balancePath":"left",` +
 		`"quotaGroups":[{"name":" Month ","used":"$month.used","limit":"month.limit","statsOnly":true},{"name":"Overseas","used":"over.used","limit":"50","models":["claude-sonnet-4.5"],"alert":80},{"name":"","used":"x"}]}`)
 	gs := groupsOf()
 	if len(gs) != 2 || gs[0].Name != "Month" || !gs[0].StatsOnly || gs[1].Alert != 80 || len(gs[1].Models) != 1 {
 		t.Fatalf("saved %+v", gs)
 	}
 	post(`{"id":"relay","from":"relay","name":"Relay","key":"","chat":"http://127.0.0.1:1/v1","icon":"generic","balanceURL":"http://127.0.0.1:1/balance","balancePath":"left","models":[],"headers":{}}`)
+	if p, _ := provider.Find("relay"); p.BalanceLink == nil || p.BalanceLink.Label != "Rate guide" {
+		t.Fatal("an omitted link was lost")
+	}
 	if got := groupsOf(); len(got) != 2 || got[1].Name != "Overseas" {
 		t.Errorf("a save without them: %+v", got)
 	}
-	post(`{"id":"relay","from":"relay","name":"Relay","key":"","chat":"http://127.0.0.1:1/v1","icon":"generic","quotaGroups":[],"models":[],"headers":{}}`)
+	post(`{"id":"relay","from":"relay","name":"Relay","key":"","chat":"http://127.0.0.1:1/v1","icon":"generic","balanceLink":{},"quotaGroups":[],"models":[],"headers":{}}`)
+	if p, _ := provider.Find("relay"); p.BalanceLink != nil {
+		t.Fatal("the cleared link remains")
+	}
 	if got := groupsOf(); len(got) != 0 {
 		t.Errorf("sent as none: %+v", got)
 	}

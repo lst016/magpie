@@ -255,3 +255,31 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     }
   }
 }
+
+for (const engine of ["chromium", "webkit"]) {
+  test(engine + ": edit a custom balance card link without sending it in Check balance", async (t) => {
+    const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
+    t.after(() => browser.close());
+    const page = await browser.newPage();
+    const posts = [];
+    await page.route("**/*", serve("en", { ...relay, balanceLink: { label: "Guide", url: "https://docs.example/" } }, posts));
+    await page.goto("http://magpie.test/?view=providers");
+    await page.locator(".row.provider", { hasText: "Relay" }).first().click();
+    const editor = page.locator("#modal:not([hidden]) .editor");
+    const label = editor.getByRole("textbox", { name: "Tray button label", exact: true });
+    const url = editor.getByRole("textbox", { name: "Tray button HTTPS URL", exact: true });
+    await label.waitFor({ state: "attached" });
+    if (!(await label.isVisible())) await label.locator("xpath=ancestor::details[1]/summary").click();
+    assert.equal(await label.inputValue(), "Guide");
+    await label.fill("Account dashboard");
+    await url.fill("https://accounts.example/dashboard");
+    const check = page.waitForResponse((r) => r.url().endsWith("/api/provider/balance"));
+    await editor.getByRole("button", { name: "Check balance", exact: true }).click();
+    await check;
+    assert.equal(posts.find(([k]) => k === "balance")[1].balanceLink, undefined);
+    const saved = page.waitForResponse((r) => r.url().endsWith("/api/provider/save"));
+    await editor.locator(".bar button.primary").click();
+    await saved;
+    assert.deepEqual(posts.find(([k]) => k === "save")[1].balanceLink, { label: "Account dashboard", url: "https://accounts.example/dashboard" });
+  });
+}

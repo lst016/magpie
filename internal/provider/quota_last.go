@@ -101,6 +101,7 @@ func keepLast(q SubscriptionQuota, user string) SubscriptionQuota {
 		// a stand-in for a failed reading shows no plugin card actions:
 		// the plugin names them again on its next reading
 		e.Q.Actions = nil
+		e.Q.BalanceLink = nil
 		if c.m == nil {
 			c.m = map[string]lastQuota{}
 		}
